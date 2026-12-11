@@ -1,0 +1,229 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Robot Slayer</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b18;color:#eff;font-family:system-ui;touch-action:none}body{display:grid;place-items:center}#box{position:relative;width:min(100vw,177.78vh);height:min(100vh,56.25vw);background:#050b18;box-shadow:0 0 35px #19b9d455}canvas{width:100%;height:100%;display:block;image-rendering:pixelated}#hud{position:absolute;inset:0;padding:9px;pointer-events:none}#top{display:flex;justify-content:space-between;gap:8px}.pill{background:linear-gradient(180deg,#102b43ee,#071522ee);border:2px solid #45cbd1;padding:5px 8px;font-size:clamp(10px,2vw,14px);font-weight:bold;box-shadow:2px 2px 0 #020812}button{cursor:pointer}#pause{pointer-events:auto;background:#17364a;color:white;border:2px solid #75dfe7;padding:5px 10px;font-weight:bold}#msg{display:none;position:absolute;top:18%;left:50%;transform:translateX(-50%);background:#071522ed;border:2px solid #75dfe7;padding:8px;text-align:center;font-size:12px}#controls{position:absolute;bottom:12px;left:0;right:0;padding:0 12px;display:flex;justify-content:space-between;pointer-events:none}.group{display:flex;gap:7px;pointer-events:auto}.ctrl{width:clamp(45px,9vw,66px);height:clamp(45px,9vw,66px);background:linear-gradient(145deg,#1a4860ee,#0a2035ee);color:#eaffff;border:2px solid #64e9e9;border-radius:9px;font-size:22px;font-weight:bold;touch-action:none;box-shadow:3px 3px 0 #020812}#hint{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:9px;color:#a9cbd4}#overlay{position:absolute;inset:0;display:grid;place-items:center;background:#06111bee;padding:15px;text-align:center}.card{max-width:480px;padding:22px;background:linear-gradient(145deg,#173c54,#0a1a2c);border:3px solid #62e7e6;box-shadow:7px 7px 0 #020810,0 0 25px #36dce455}h1{color:#75edf0;font-size:clamp(24px,5vw,42px);margin:0 0 8px}p{font-size:clamp(12px,2vw,15px);line-height:1.45}#start{background:#75e5e8;color:#07121b;border:0;padding:12px 22px;font-weight:1000;font-size:16px}
+</style>
+<meta name="theme-color" content="#071329">
+<meta name="description" content="Robot Slayer — пиксельный экшен-платформер о роботе R-01 и тайне CORE-X.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/icon-512.png">
+</head><body><div id="box"><canvas id="c" width="320" height="180"></canvas><div id="hud"><div id="top"><div class="pill">R-01 <span id="hp">♥ ♥ ♥</span> <span id="en">◆◆◆</span></div><div class="pill">CORE-X <span id="pct">0%</span></div><button id="pause">Ⅱ</button></div><div id="msg"></div><div id="controls"><div class="group"><button class="ctrl" data-k="left">◀</button><button class="ctrl" data-k="right">▶</button></div><div class="group"><button class="ctrl" data-k="dash">↯</button><button class="ctrl" data-k="attack">✦</button><button class="ctrl" data-k="jump">▲</button></div></div><div id="hint">A/D или ←/→ · Space — прыжок · J — удар · Shift — рывок</div></div><div id="overlay"><div class="card"><h1>ROBOT SLAYER</h1><p><b>NEON PIXEL EDITION · R-01</b><br>R-01 проснулся в заброшенном комплексе. Найди источник сигнала CORE-X и победи охранника.</p><p>Анимации героя · четыре типа врагов · неоновый комплекс.</p><button id="start">НАЧАТЬ</button></div></div></div>
+<script>(()=>{const c=document.querySelector('#c'),g=c.getContext('2d'),W=320,H=180,$=s=>document.querySelector(s),ov=$('#overlay'),msg=$('#msg');g.imageSmoothingEnabled=false;const keys={left:false,right:false,jump:false,attack:false,dash:false};let active=false,paused=false,won=false,cam=0,t=0;const effects=[];const world=1900,p={x:18,y:110,w:12,h:17,vx:0,vy:0,face:1,ground:false,hp:4,inv:0,atk:0,atkcd:0,dash:0,dashcd:0,energy:3,coyote:0,buffer:0,anim:0,checkpoint:18};const plats=[[0,153,390,27],[430,153,300,27],[765,153,320,27],[1120,153,350,27],[1510,153,390,27],[95,125,48,7],[180,105,42,7],[320,126,44,7],[490,122,50,7],[590,96,48,7],[810,124,50,7],[925,100,48,7],[1035,125,44,7],[1190,119,55,7],[1320,96,50,7],[1550,124,52,7],[1660,104,50,7]];const foes=[{type:'scout',x:255,min:225,max:360,v:.45,hp:2,alive:true,phase:0},{type:'drone',x:520,min:465,max:690,v:.5,hp:2,alive:true,phase:1,baseY:116},{type:'charger',x:860,min:790,max:1060,v:.55,hp:2,alive:true,phase:2,wind:0},{type:'sentinel',x:1250,min:1140,max:1430,v:.6,hp:3,alive:true,phase:3,shot:0}];const boss={x:1715,y:126,w:23,h:27,hp:5,max:5,alive:true,dir:-1,shot:0},shots=[];const cells=[{x:350,y:137,taken:false},{x:690,y:137,taken:false},{x:1030,y:137,taken:false},{x:1430,y:137,taken:false}];
+function say(s){msg.textContent=s;msg.style.display='block';clearTimeout(say.tm);say.tm=setTimeout(()=>msg.style.display='none',2200)}
+function r(x,y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)}
+function bg(){
+ let z=g.createLinearGradient(0,0,0,H);z.addColorStop(0,'#071329');z.addColorStop(.58,'#102d49');z.addColorStop(1,'#1b4054');g.fillStyle=z;g.fillRect(0,0,W,H);
+ // distant planet glow
+ g.fillStyle='#173d59';g.beginPath();g.arc(258,42,25,0,Math.PI*2);g.fill();
+ g.fillStyle='#285a70';g.beginPath();g.arc(258,42,19,0,Math.PI*2);g.fill();
+ g.fillStyle='#102b47';g.beginPath();g.arc(264,36,18,0,Math.PI*2);g.fill();
+ // stars and drifting dust
+ for(let i=0;i<48;i++){let x=(i*71-Math.floor(cam*.12)%W+W)%W,y=(i*37+13)%112;r(x,y,i%7===0?2:1,1,i%5===0?'#8df7ed':'#477f9a')}
+ // far industrial skyline
+ for(let i=0;i<10;i++){let x=(i*49-Math.floor(cam*.23)%W+W)%W,h=28+(i*19%38);r(x,145-h,27,h,'#0a2038');r(x+3,145-h+4,21,h-4,'#102c45');for(let yy=145-h+9;yy<140;yy+=9){r(x+6,yy,3,2,'#1b6578');r(x+15,yy,3,2,'#1b6578')}r(x+12,145-h-5,2,5,'#28758a')}
+ // nearer pipes and support beams
+ for(let i=0;i<7;i++){let x=(i*67-Math.floor(cam*.4)%W+W)%W;r(x,103,3,48,'#102b3e');r(x+5,115,15,3,'#1c5065');r(x+17,116,2,35,'#12344a')}
+ // floor haze and bottom vignette
+ let haze=g.createLinearGradient(0,126,0,180);haze.addColorStop(0,'#102f4300');haze.addColorStop(1,'#061322dd');g.fillStyle=haze;g.fillRect(0,126,W,54);
+ r(0,169,W,11,'#071421');r(0,168,W,1,'#28566b');
+}
+function tile(x,y,w,h){
+ // layered metallic platform with beveled top
+ r(x,y+3,w,h-3,'#101e31');r(x,y+5,w,h-5,'#263e53');r(x,y,w,3,'#b2f4df');r(x,y+2,w,2,'#43b9b5');r(x+2,y+5,w-4,2,'#49677a');
+ for(let xx=x+5;xx<x+w-4;xx+=16){
+  r(xx,y+10,8,2,'#172d42');r(xx+2,y+13,4,1,'#648092');
+  r(xx+1,y+18,2,2,'#0b1b2b');r(xx+10,y+18,2,2,'#0b1b2b');
+ }
+ // warning stripes and bolts
+ for(let xx=x+7;xx<x+w-8;xx+=32){r(xx,y+1,5,1,'#e9d78b');r(xx+1,y+6,2,2,'#9bb7bd')}
+ r(x,y+h-2,w,2,'#07111f');
+}
+function robot(x,y,face,anim,attack){
+ const run=Math.abs(p.vx)>.45&&p.ground,air=!p.ground,fall=air&&p.vy>1;
+ const frame=Math.floor(t/5)%4,bob=run?0:Math.floor(t/18)%2;
+ const lean=p.dash?face*2:(attack?face:0);
+ const sx=x+lean,sy=y+(p.dash?1:bob);
+ // dash afterimages
+ if(p.dash){g.globalAlpha=.22;r(sx-face*7,sy+2,12,15,'#63f7ed');r(sx-face*13,sy+4,9,12,'#3ba8d0');g.globalAlpha=1}
+ // shadow changes with jump height
+ g.globalAlpha=Math.max(.18,1-Math.max(0,110-y)*.008);r(x+1,157,12,2,'#06101a');g.globalAlpha=1;
+ // antenna with animated signal
+ r(sx+6,sy-3,2,3,'#8daeb9');r(sx+6,sy-5,2,2,(frame===0||frame===2)?'#c8fff5':'#69fff0');
+ // helmet shell
+ r(sx+2,sy,9,7,'#20394e');r(sx+3,sy-1,7,7,'#d6e5e2');r(sx+4,sy,5,1,'#ffffff');
+ r(sx+4,sy+2,5,3,'#10283b');
+ const eyeGlow=p.inv?((t%6<3)?'#ff727c':'#ffd0a0'):'#68fff0';
+ r(sx+(face===1?7:4),sy+2,2,2,eyeGlow);r(sx+3,sy+6,7,1,'#7897a5');
+ // side modules and torso
+ r(sx,sy+2,2,4,'#527c8c');r(sx+11,sy+2,2,4,'#527c8c');r(sx+1,sy+3,1,2,'#ffcf78');
+ r(sx+2,sy+8,9,6,'#3e6074');r(sx+3,sy+8,7,5,'#a9c2c8');r(sx+4,sy+9,5,3,'#17374b');
+ r(sx+5,sy+10,3,1,(frame%2)?'#62f6e8':'#a4fff3');
+ // articulated arms: swing while running, tuck in air, extend on attack
+ let swing=run?Math.sin(t*.42)*2:0;
+ if(attack){r(sx+(face===1?11:-2),sy+8,4,3,'#dce8df');r(sx+(face===1?14:-5),sy+9,3,2,'#70fff1')}
+ else if(p.dash){r(sx+(face===1?10:-1),sy+9,4,2,'#a7cbd0')}
+ else {r(sx,sy+9+swing,2,5,'#c0d4d5');r(sx+11,sy+9-swing,2,5,'#c0d4d5')}
+ // legs animate separately for run / jump / idle
+ if(air){
+  r(sx+2,sy+14,4,2,'#d9e9e6');r(sx+8,sy+13,4,2,'#d9e9e6');
+  r(sx+1,sy+15,4,3,'#6d8997');r(sx+8,sy+14,4,3,'#6d8997');
+ }else if(run){
+  let a=[0,1,2,1][frame],b=[2,1,0,1][frame];
+  r(sx+2+a,sy+14,3,2,'#d9e9e6');r(sx+8-b,sy+14,3,2,'#d9e9e6');
+  r(sx+1+a,sy+16,4,2,'#6d8997');r(sx+8-b,sy+16,4,2,'#6d8997');
+  r(sx+1+a,sy+17,4,1,'#c5d9d9');r(sx+8-b,sy+17,4,1,'#c5d9d9');
+ }else{
+  r(sx+3,sy+14,3,3,'#d9e9e6');r(sx+8,sy+14,3,3,'#d9e9e6');
+  r(sx+2,sy+16,4,2,'#6d8997');r(sx+8,sy+16,4,2,'#6d8997');
+ }
+ if(p.inv){r(sx+1,sy-1,12,19,'#ff8290');g.globalAlpha=.25;r(sx-2,sy-2,18,21,'#ff8290');g.globalAlpha=1}
+}
+function enemy(e){
+ if(!e.alive)return;
+ const bob=Math.floor(t/7)%2, blink=Math.floor(t/22)%2;
+ r(e.x+1,e.y+e.h-1||157,14,2,'#06101a');
+ if(e.type==='scout'){
+  // Small ground patrol bot: squat body, sensor eyes and moving feet.
+  r(e.x+2,145+bob,10,9,'#482b48');r(e.x+3,141+bob,9,7,'#8d4967');
+  r(e.x+4,140+bob,7,2,'#c47a87');r(e.x+4,144+bob,7,3,'#241d36');
+  r(e.x+5,145+bob,2,2,'#fff0b0');r(e.x+9,145+bob,2,2,'#fff0b0');
+  r(e.x+1,148+bob,2,5,'#d16c76');r(e.x+12,148+bob,2,5,'#d16c76');
+  r(e.x+3+(bob?1:0),154,4,3,'#b35d70');r(e.x+9-(bob?1:0),154,4,3,'#b35d70');
+ }else if(e.type==='drone'){
+  // Floating drone with rotating rotor and a scanning beam.
+  let yy=e.y;
+  r(e.x+1,yy+3,14,8,'#172e4a');r(e.x+3,yy,10,8,'#4c7995');
+  r(e.x+5,yy+2,6,4,'#132b43');r(e.x+6,yy+3,4,2,blink?'#ffdb83':'#65f7ed');
+  r(e.x+4,yy-2,8,2,'#9bd8df');r(e.x+7,yy-4-(bob?1:0),2,2,'#d9ffff');
+  r(e.x,yy+6,2,3,'#6de9e2');r(e.x+14,yy+6,2,3,'#6de9e2');
+  r(e.x+5,yy+11,2,3,'#3c8298');r(e.x+10,yy+11,2,3,'#3c8298');
+  if(bob===0){g.globalAlpha=.3;r(e.x+7,yy+13,2,7,'#61e7e4');g.globalAlpha=1}
+ }else if(e.type==='charger'){
+  // Heavy armored hunter with a glowing core.
+  r(e.x+1,143,14,13,'#342d4c');r(e.x+2,140,12,8,'#8b536f');
+  r(e.x+4,141,8,4,'#19263e');r(e.x+5,142,6,2,'#ff8b70');
+  r(e.x,146,3,7,'#bd7280');r(e.x+13,146,3,7,'#bd7280');
+  r(e.x+3,155,4,3,'#55516d');r(e.x+10,155,4,3,'#55516d');
+  r(e.x+6,148,4,3,blink?'#ffca80':'#f36c73');
+ }else if(e.type==='sentinel'){
+  // Ranged sentry: tall body, single targeting eye and cannon.
+  r(e.x+3,138,10,18,'#31455e');r(e.x+4,140,8,7,'#7890a8');
+  r(e.x+5,142,6,3,'#14283e');r(e.x+7,143,3,2,blink?'#ffdb84':'#ff667e');
+  r(e.x+1,146,3,7,'#536f8b');r(e.x+12,144,4,4,'#c18be2');
+  r(e.x+4,155,4,4,'#27374d');r(e.x+10,155,4,4,'#27374d');
+  r(e.x+14,145,3,2,'#f2b2ff');r(e.x+16,145,2,2,'#ffdf9d');
+ }
+}
+function drawBoss(){
+ if(!boss.alive)return;let b=boss,glow=Math.floor(t/8)%2;
+ // boss shadow and layered heavy armor
+ r(b.x+1,b.y+27,23,2,'#06101a');
+ r(b.x+3,b.y+7,18,18,'#302447');r(b.x+1,b.y+11,22,11,'#624477');
+ r(b.x+4,b.y+2,16,9,'#795b9d');r(b.x+6,b.y,12,7,'#b69bd0');
+ r(b.x+7,b.y+3,3,3,'#fff0a1');r(b.x+14,b.y+3,3,3,'#fff0a1');
+ r(b.x+8,b.y+4,1,1,'#fff');r(b.x+15,b.y+4,1,1,'#fff');
+ r(b.x+8,b.y+10,8,2,'#251a37');r(b.x+10,b.y+13,4,2,'#e7a4ff');
+ r(b.x,b.y+10,4,10,'#bd8ae1');r(b.x+20,b.y+10,4,10,'#bd8ae1');
+ r(b.x+4,b.y+19,5,7,'#3a3154');r(b.x+15,b.y+19,5,7,'#3a3154');
+ r(b.x+5,b.y+25,5,2,'#a98bc0');r(b.x+15,b.y+25,5,2,'#a98bc0');
+ r(b.x+1,b.y+13,2,3,glow?'#f3b5ff':'#b37bdd');r(b.x+21,b.y+13,2,3,glow?'#f3b5ff':'#b37bdd');
+ // boss health bar frame
+ r(235,13,72,8,'#020a16');r(236,14,70,6,'#27324b');r(237,15,68,4,'#101a2c');r(237,15,68*b.hp/b.max,4,'#d78df2');r(237,15,68*b.hp/b.max,1,'#f5d5ff');
+ g.fillStyle='#f0d8ff';g.font='6px monospace';g.fillText('CORE-X',260,10);
+}
+function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function drawEffects(){
+ effects.forEach(e=>{
+  if(e.type==='slash'){
+   const cx=e.x+6,cy=e.y+8,progress=1-e.life/e.max;
+   const radius=9+progress*5;
+   const a=e.face===1?-1.18:Math.PI-1.18,b=e.face===1?1.18:Math.PI+1.18;
+   g.save();g.globalAlpha=Math.min(1,e.life/3+0.35);
+   g.beginPath();g.arc(cx,cy,radius,a,b);g.strokeStyle='#168da9';g.lineWidth=5;g.stroke();
+   g.beginPath();g.arc(cx,cy,radius,a,b);g.strokeStyle='#62f7ed';g.lineWidth=3;g.stroke();
+   g.beginPath();g.arc(cx,cy,radius-2,a+0.12,b-0.12);g.strokeStyle='#f1ffff';g.lineWidth=1;g.stroke();
+   g.restore();
+   const tipX=cx+Math.cos(e.face===1?0:Math.PI)*radius,tipY=cy;
+   r(tipX-1,tipY-1,3,2,'#fff5b8');
+  }else{
+   g.globalAlpha=Math.max(0,e.life/e.max);r(e.x,e.y,e.size,e.size,e.color);g.globalAlpha=1;
+  }
+ });
+}
+function render(){
+ bg();g.save();g.translate(-Math.floor(cam),0);
+ // background architecture in the play layer
+ for(let i=0;i<8;i++){let x=i*270+35;r(x,70,3,82,'#18394d');r(x+3,73,1,79,'#2d6273');r(x+8,86,28,2,'#1b5064');r(x+8,89,2,22,'#16364c');r(x+33,89,2,22,'#16364c');r(x+12,96,4,2,'#54b7b4')}
+ plats.forEach(a=>tile(...a));
+ // small glowing floor lamps
+ for(let i=0;i<12;i++){let x=i*158+28;r(x,148,7,2,'#143a4e');r(x+2,146,3,2,'#6ce8dc')}
+ foes.forEach(enemy);
+ // collectible energy cells
+ cells.forEach((c,i)=>{if(c.taken)return;let bob=Math.sin(t*.12+i)*2;r(c.x+3,c.y+bob,6,8,'#155b70');r(c.x+4,c.y-1+bob,4,9,'#69f6e7');r(c.x+5,c.y+1+bob,2,5,'#e1ffff');r(c.x+2,c.y+2+bob,1,3,'#a0fff4');});
+ drawBoss();
+ shots.forEach(s=>{r(s.x-1,s.y,6,3,s.color||'#6b2b91');r(s.x,s.y-1,4,3,s.owner==='sentinel'?'#ff9c85':'#f4a4ff');r(s.x+1,s.y,2,1,'#fff')});
+ if(p.inv%8<4||!p.inv)robot(p.x,p.y,p.face,p.anim,p.atk>0);
+ drawEffects();
+ // checkpoint beacon
+ r(1490,135,2,18,'#83f1e9');r(1487,132,8,4,'#83f1e9');r(1488,128,6,2,'#c4fff2');
+ g.restore();
+ // subtle scanline-like separators and location label
+ g.fillStyle='#b8dce3';g.font='5px monospace';g.fillText('ABANDONED COMPLEX // SECTOR 01',5,175);
+ r(4,177,90,1,'#2b7584');r(95,177,3,1,'#70f0df');
+}
+function end(title,desc,button){ov.style.display='grid';ov.querySelector('h1').textContent=title;ov.querySelectorAll('p')[0].textContent=desc;ov.querySelectorAll('p')[1].textContent='Animated Pixel Edition · v0.5';$('#start').textContent=button}
+function hurt(){if(p.inv)return;p.hp--;p.inv=65;p.vy=-3.5;p.vx=-p.face*1.5;if(p.hp<=0){active=false;end('СИСТЕМА ОТКЛЮЧЕНА','R-01 потерял всю энергию. Попробуй ещё раз.','ПОВТОРИТЬ')}}
+function spark(x,y,color='#ffe9a6',count=7){
+ for(let i=0;i<count;i++){let a=Math.PI*2*i/count,s=0.8+Math.random()*1.5;effects.push({type:'spark',x:x+Math.cos(a)*2,y:y+Math.sin(a)*2,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:9,max:9,size:Math.random()<.5?1:2,color})}
+}
+function attack(){
+ if(p.atkcd)return;
+ p.atk=10;p.atkcd=20;
+ effects.push({type:'slash',x:p.x+(p.face===1?8:-14),y:p.y+2,face:p.face,life:12,max:12});
+ foes.forEach(e=>{
+  if(e.alive&&Math.abs(e.x+6-p.x-6)<24&&Math.abs(145-p.y)<18&&(e.x-p.x)*p.face>-8){
+   e.hp--;e.x+=p.face*5;spark(e.x+6,145,'#ffe9a6',8);
+   if(e.hp<=0)e.alive=false;
+  }
+ });
+ if(boss.alive&&Math.abs(boss.x+11-p.x-6)<33&&Math.abs(boss.y-p.y)<30&&(boss.x-p.x)*p.face>-8){
+  boss.hp--;boss.x+=p.face*3;spark(boss.x+11,boss.y+13,'#e7a8ff',10);
+  if(boss.hp<=0){boss.alive=false;win()}
+ }
+}
+function update(){if(!active||paused||won)return;t++;if(p.inv)p.inv--;if(p.atk)p.atk--;if(p.atkcd)p.atkcd--;
+cells.forEach((c,i)=>{if(!c.taken&&Math.abs((p.x+6)-c.x)<11&&Math.abs((p.y+8)-c.y)<15){c.taken=true;p.energy=Math.min(3,p.energy+1);spark(c.x,c.y,'#73fff0',9);say('Энергокристалл: заряд рывка восстановлен!')}});
+effects.forEach(e=>{e.life--;if(e.type==='spark'){e.x+=e.vx;e.y+=e.vy;e.vy+=.08}});
+for(let i=effects.length-1;i>=0;i--)if(effects[i].life<=0)effects.splice(i,1);if(p.dashcd)p.dashcd--;let d=(keys.right?1:0)-(keys.left?1:0);if(d){p.vx+=d*.48;p.face=d}else p.vx*=.78;p.vx=Math.max(-2.25,Math.min(2.25,p.vx));if(p.ground)p.coyote=7;else p.coyote=Math.max(0,p.coyote-1);if(keys.jump)p.buffer=7;else p.buffer=Math.max(0,p.buffer-1);if(p.buffer&&p.coyote){p.vy=-6.4;p.ground=false;p.coyote=0;p.buffer=0}if(!keys.jump&&p.vy<-2)p.vy+=.23;if(keys.dash&&!p.dashcd&&p.energy){p.dash=8;p.dashcd=48;p.energy--;keys.dash=false}if(p.dash){p.vx=p.face*4.8;p.vy=0;p.dash--}if(keys.attack){attack();keys.attack=false}p.vy=Math.min(7,p.vy+.34);let old=p.y;p.x+=p.vx;p.y+=p.vy;p.ground=false;plats.forEach(a=>{let[x,y,w,h]=a;if(p.x+p.w>x&&p.x<x+w&&old+p.h<=y+2&&p.y+p.h>=y&&p.vy>=0){p.y=y-p.h;p.vy=0;p.ground=true}});p.x=Math.max(0,Math.min(world-12,p.x));if(p.y>205){p.hp--;p.x=p.checkpoint;p.y=110;p.vy=0;p.inv=80;if(p.hp<=0){active=false;end('СИСТЕМА ОТКЛЮЧЕНА','Попробуй ещё раз.','ПОВТОРИТЬ')}}p.anim+=Math.abs(p.vx)*1.8;foes.forEach(e=>{
+ if(!e.alive)return;
+ if(e.type==='drone'){
+  e.x+=e.v*.8;if(e.x<e.min||e.x>e.max)e.v*=-1;
+  e.y=e.baseY+Math.sin((t+e.phase*20)*.07)*8;
+ }else if(e.type==='charger'){
+  if(e.wind>0){e.wind--;e.x+=e.chargeDir*1.9}
+  else {e.x+=e.v*.55;if(Math.abs(p.x-e.x)<82&&Math.abs(p.y-140)<35){e.wind=24;e.chargeDir=p.x<e.x?-1:1}}
+  if(e.x<e.min||e.x>e.max){e.x=Math.max(e.min,Math.min(e.max,e.x));e.v*=-1;e.wind=0}
+ }else{
+  e.x+=e.v;if(e.x<e.min||e.x>e.max)e.v*=-1;
+ }
+ if(e.type==='sentinel'&&++e.shot>145){
+  e.shot=0;shots.push({x:e.x+15,y:146,vx:p.x<e.x?-1.25:1.25,color:'#ff9c85',owner:'sentinel'});
+ }
+ let ey=e.type==='drone'?e.y:e.type==='sentinel'?138:140;
+ let eh=e.type==='drone'?13:18;
+ if(overlap(p,{x:e.x,y:ey,w:16,h:eh})&&!p.inv)hurt();
+});if(boss.alive){boss.x+=boss.dir*.18;if(boss.x<1690||boss.x>1825)boss.dir*=-1;if(++boss.shot>175){boss.shot=0;shots.push({x:boss.x,y:boss.y+13,vx:p.x<boss.x?-1.1:1.1})}if(overlap(p,{x:boss.x+5,y:boss.y+7,w:boss.w-10,h:boss.h-7})&&!p.inv)hurt()}shots.forEach(s=>{s.x+=s.vx;if(Math.abs(s.x-p.x)<8&&Math.abs(s.y-p.y)<15&&!p.inv){s.x=-999;spark(s.x,s.y,s.color||'#f4a4ff',5);hurt()}});for(let i=shots.length-1;i>=0;i--)if(shots[i].x<cam-20||shots[i].x>cam+W+20)shots.splice(i,1);if(p.x>1490&&p.checkpoint<1490){p.checkpoint=1490;say('Контрольная точка активирована!')}cam=Math.max(0,Math.min(world-W,p.x-105));$('#hp').textContent='♥ '.repeat(p.hp).trim()||'0';$('#en').textContent='◆'.repeat(p.energy)+'◇'.repeat(3-p.energy);$('#pct').textContent=Math.min(100,Math.floor(p.x/(world-100)*100))+'%';if(p.x>world-65&&!boss.alive)win()}
+function win(){if(won)return;won=true;active=false;end('CORE-X ОТКЛЮЧЁН','Ты прошёл первый эпизод Robot Slayer!','ИГРАТЬ СНОВА')}
+function reset(){Object.assign(p,{x:18,y:110,vx:0,vy:0,face:1,hp:4,inv:0,atk:0,atkcd:0,dash:0,dashcd:0,energy:3,coyote:0,buffer:0,checkpoint:18});foes.forEach((e,i)=>{e.alive=true;e.hp=i===3?3:2;e.wind=0;e.shot=0;e.baseY=e.type==='drone'?116:e.baseY});boss.hp=boss.max;boss.alive=true;boss.x=1715;shots.length=0;effects.length=0;cells.forEach(c=>c.taken=false);cam=0;won=false;paused=false;active=true;ov.style.display='none';say('R-01: сигнал CORE-X обнаружен!')}
+$('#start').onclick=reset;$('#pause').onclick=()=>{if(!active)return;paused=!paused;if(paused){ov.style.display='grid';ov.querySelector('h1').textContent='ПАУЗА';ov.querySelectorAll('p')[0].textContent='Игра остановлена.';$('#start').textContent='ПРОДОЛЖИТЬ';$('#start').onclick=()=>{paused=false;ov.style.display='none';$('#start').onclick=reset}}else ov.style.display='none'};
+document.querySelectorAll('.ctrl').forEach(b=>{let k=b.dataset.k;let down=e=>{e.preventDefault();keys[k]=true},up=e=>{e.preventDefault();if(k!=='attack'&&k!=='dash')keys[k]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('contextmenu',e=>e.preventDefault())});
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if([' ','arrowleft','arrowright','arrowup'].includes(k))e.preventDefault();if(k==='a'||k==='arrowleft')keys.left=true;if(k==='d'||k==='arrowright')keys.right=true;if(k===' '||k==='w'||k==='arrowup')keys.jump=true;if(k==='j')keys.attack=true;if(k==='shift')keys.dash=true;if(k==='escape'&&active)$('#pause').click()});addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(k==='a'||k==='arrowleft')keys.left=false;if(k==='d'||k==='arrowright')keys.right=false;if(k===' '||k==='w'||k==='arrowup')keys.jump=false});
+(function loop(){update();render();requestAnimationFrame(loop)})();
+})();</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(err => console.warn('SW:', err));
+  });
+}
+</script>
+</body></html>
